@@ -1,4 +1,3 @@
-
 import { NextResponse, type NextRequest } from "next/server";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -42,7 +41,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const body = (await req.json()) as {
+      filename?: unknown;
+      contentType?: unknown;
+      kind?: unknown;
+      size?: unknown;
+    };
 
     const { filename, contentType, kind, size } = body;
 
@@ -63,11 +67,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (
-      typeof size !== "number" ||
-      size <= 0 ||
-      size > LIMITS[kind]
-    ) {
+    if (typeof size !== "number" || size <= 0 || size > LIMITS[kind]) {
       return NextResponse.json(
         { error: "Ukuran file tidak valid atau terlalu besar." },
         { status: 400 }
