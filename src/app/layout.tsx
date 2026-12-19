@@ -1,29 +1,29 @@
 import type { Metadata } from "next";
-import { Sora } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { Sidebar } from "@/components/sidebar";
-import { PlayerBar } from "@/components/player-bar";
-import { AudioEngine } from "@/components/audio-engine";
+import { AppShell } from "@/components/app-shell";
 
-const sora = Sora({ subsets: ["latin"], variable: "--font-sora" });
+const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "EUPHON",
-  description: "Streaming musik independen dari Audius.",
+  title: "EUPHON. — A Different Way to Listen",
+  description: "Music streaming from Audius, Jamendo and EUPHON.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={sora.variable}>
+    <html
+      lang="en"
+      data-theme="green"
+      suppressHydrationWarning
+      className={`${sans.variable} ${display.variable} ${mono.variable}`}
+    >
       <body className="font-sans antialiased">
         <Providers>
-          <div className="flex min-h-screen flex-col md:flex-row">
-            <Sidebar />
-            <main className="flex-1 px-4 pb-32 pt-6 md:px-8">{children}</main>
-          </div>
-          <PlayerBar />
-          <AudioEngine />
+          <AppShell>{children}</AppShell>
         </Providers>
       </body>
     </html>

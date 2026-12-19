@@ -2,18 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import { usePlayer, selectCurrentTrack } from "@/store/player";
+import { useHistory } from "@/store/library";
+import { useUI } from "@/store/ui";
 
-/** Satu-satunya elemen <audio> di aplikasi; dikendalikan oleh Zustand store. */
+/** Satu-satunya elemen <audio>; dikendalikan oleh store pemutar. */
 export function AudioEngine() {
   const ref = useRef<HTMLAudioElement>(null);
   const track = usePlayer(selectCurrentTrack);
-  const { isPlaying, volume, seekRequest, setPlaying, setProgress, next, clearSeek } = usePlayer();
+  const { isPlaying, volume, isMuted, seekRequest, setPlaying, setProgress, next, clearSeek } = usePlayer();
 
   useEffect(() => {
     const a = ref.current;
     if (!a || !track) return;
     a.src = `/api/stream/${track.id}?source=${track.source}`;
     a.load();
+    useHistory.getState().push(track);
     if (usePlayer.getState().isPlaying) a.play().catch(() => setPlaying(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.id]);
@@ -31,11 +34,24 @@ export function AudioEngine() {
   }, [volume]);
 
   useEffect(() => {
+    if (ref.current) ref.current.muted = isMuted;
+  }, [isMuted]);
+
+  useEffect(() => {
     if (seekRequest !== null && ref.current) {
       ref.current.currentTime = seekRequest;
       clearSeek();
     }
   }, [seekRequest, clearSeek]);
+
+  function onEnded() {
+    const { repeat, queue } = usePlayer.getState();
+    const a = ref.current;
+    if (a && (repeat === "one" || (repeat === "all" && queue.length === 1))) {
+      a.currentTime = 0;
+      a.play().catch(() => setPlaying(false));
+    } else next();
+  }
 
   return (
     <audio
@@ -43,7 +59,11 @@ export function AudioEngine() {
       preload="auto"
       onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
       onLoadedMetadata={(e) => setProgress(0, e.currentTarget.duration || 0)}
-      onEnded={next}
+      onEnded={onEnded}
+      onError={() => {
+        useUI.getState().toast("This track can't be played right now");
+        setPlaying(false);
+      }}
     />
   );
 }

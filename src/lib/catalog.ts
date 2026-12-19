@@ -2,6 +2,8 @@
 import * as audius from "./audius";
 import * as jamendo from "./jamendo";
 import * as euphon from "./euphon";
+import * as openverse from "./openverse";
+import * as archive from "./archive";
 import type { Track } from "@/types/track";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -47,6 +49,8 @@ export const getTrending = () =>
     { name: "euphon", run: euphon.getTrending() },
     { name: "audius", run: audius.getTrending() },
     { name: "jamendo", run: jamendo.getTrending() },
+    { name: "openverse", run: openverse.getTrending() },
+    { name: "archive", run: archive.getTrending() },
   ]);
 
 export const searchTracks = (q: string) =>
@@ -54,4 +58,6 @@ export const searchTracks = (q: string) =>
     { name: "euphon", run: euphon.searchTracks(q) },
     { name: "audius", run: audius.searchTracks(q) },
     { name: "jamendo", run: jamendo.searchTracks(q) },
+    { name: "openverse", run: openverse.searchTracks(q) },
+    { name: "archive", run: archive.searchTracks(q) },
   ]);

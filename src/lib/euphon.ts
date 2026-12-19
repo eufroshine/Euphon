@@ -1,13 +1,8 @@
-
+// Server-side only: lagu yang diunggah sendiri (tabel songs di Supabase + file di Backblaze B2)
 import { createClient } from "@supabase/supabase-js";
-import {
-  S3Client,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { signedGetUrl } from "@/lib/b2";
 import type { Track } from "@/types/track";
 
-// Supabase: membaca metadata lagu
 function db() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,24 +11,12 @@ function db() {
   );
 }
 
-// Backblaze B2: membuat URL download sementara
-const s3 = new S3Client({
-  region: process.env.B2_REGION!,
-  endpoint: process.env.B2_ENDPOINT!,
-  credentials: {
-    accessKeyId: process.env.B2_KEY_ID!,
-    secretAccessKey: process.env.B2_APP_KEY!,
-  },
-  requestChecksumCalculation: "WHEN_REQUIRED",
-  responseChecksumValidation: "WHEN_REQUIRED",
-});
-
 interface Row {
   id: string;
   title: string;
   artist: string;
-  audio_url: string;
-  cover_url: string | null;
+  audio_url: string; // object key di B2
+  cover_url: string | null; // object key di B2
   duration: number;
 }
 
@@ -42,7 +25,9 @@ function toTrack(r: Row): Track {
     id: r.id,
     title: r.title,
     artist: r.artist,
-    artwork: r.cover_url,
+    // Cover diambil lewat /api/cover/[id] supaya URL stabil (presigned URL dibuat saat diminta).
+    // Parameter v hanya untuk memecah cache browser saat cover diganti.
+    artwork: r.cover_url ? `/api/cover/${r.id}?v=${encodeURIComponent(r.cover_url)}` : null,
     duration: r.duration ?? 0,
     source: "euphon",
     sources: ["euphon"],
@@ -55,61 +40,42 @@ export async function getTrending(): Promise<Track[]> {
     .select("*")
     .order("created_at", { ascending: false })
     .limit(24);
-
   if (error) throw error;
-
   return (data ?? []).map(toTrack);
 }
 
-export async function searchTracks(
-  query: string
-): Promise<Track[]> {
+export async function searchTracks(query: string): Promise<Track[]> {
   const q = query.replace(/[,()%*\\]/g, " ").trim();
-
   if (!q) return [];
-
   const { data, error } = await db()
     .from("songs")
     .select("*")
     .or(`title.ilike.%${q}%,artist.ilike.%${q}%`)
     .limit(24);
-
   if (error) throw error;
-
   return (data ?? []).map(toTrack);
 }
 
-// Mengambil object key dari Supabase lalu membuat presigned GET URL
-export async function getStreamUrl(
-  id: string
-): Promise<string | null> {
+async function signedFor(id: string, column: "audio_url" | "cover_url"): Promise<string | null> {
   try {
     const { data, error } = await db()
       .from("songs")
-      .select("audio_url")
+      .select("audio_url, cover_url")
       .eq("id", id)
       .maybeSingle();
-
     if (error) {
-      console.error("[euphon stream] Supabase error:", error);
+      console.error("[euphon] Supabase error:", error);
       return null;
     }
-
-    const key = data?.audio_url;
-
+    const key = data?.[column];
     if (!key) return null;
-
-    const command = new GetObjectCommand({
-      Bucket: process.env.B2_BUCKET!,
-      Key: key,
-    });
-
-    // URL berlaku selama 1 jam
-    return await getSignedUrl(s3, command, {
-      expiresIn: 3600,
-    });
+    // Baris lama mungkin masih menyimpan URL penuh, bukan object key
+    return key.startsWith("http") ? key : await signedGetUrl(key);
   } catch (error) {
-    console.error("[euphon stream] B2 error:", error);
+    console.error("[euphon] B2 error:", error);
     return null;
   }
 }
+
+export const getStreamUrl = (id: string) => signedFor(id, "audio_url");
+export const getCoverUrl = (id: string) => signedFor(id, "cover_url");
