@@ -1,20 +1,21 @@
 // Menggabungkan beberapa sumber musik menjadi satu daftar
 import * as audius from "./audius";
 import * as jamendo from "./jamendo";
+import * as euphon from "./euphon";
 import type { Track } from "@/types/track";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-function interleave(a: Track[], b: Track[]): Track[] {
+function interleave(lists: Track[][]): Track[] {
   const out: Track[] = [];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (a[i]) out.push(a[i]);
-    if (b[i]) out.push(b[i]);
+  const max = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < max; i++) {
+    for (const l of lists) if (l[i]) out.push(l[i]);
   }
   return out;
 }
 
-/** Lagu dengan judul + artis sama dari dua sumber digabung; label sumbernya ikut digabung. */
+/** Lagu dengan judul + artis sama dari beberapa sumber digabung; label sumbernya ikut digabung. */
 function dedupe(list: Track[]): Track[] {
   const map = new Map<string, Track>();
   for (const t of list) {
@@ -29,14 +30,28 @@ function dedupe(list: Track[]): Track[] {
   return [...map.values()];
 }
 
-async function merge(fa: Promise<Track[]>, fb: Promise<Track[]>): Promise<Track[]> {
-  const [a, b] = await Promise.allSettled([fa, fb]);
-  if (a.status === "rejected") console.error("[audius]", a.reason);
-  if (b.status === "rejected") console.error("[jamendo]", b.reason);
-  return dedupe(
-    interleave(a.status === "fulfilled" ? a.value : [], b.status === "fulfilled" ? b.value : [])
-  );
+async function merge(jobs: { name: string; run: Promise<Track[]> }[]): Promise<Track[]> {
+  const results = await Promise.allSettled(jobs.map((j) => j.run));
+  const lists = results.map((r, i) => {
+    if (r.status === "rejected") {
+      console.error(`[${jobs[i].name}]`, r.reason);
+      return [];
+    }
+    return r.value;
+  });
+  return dedupe(interleave(lists));
 }
 
-export const getTrending = () => merge(audius.getTrending(), jamendo.getTrending());
-export const searchTracks = (q: string) => merge(audius.searchTracks(q), jamendo.searchTracks(q));
+export const getTrending = () =>
+  merge([
+    { name: "euphon", run: euphon.getTrending() },
+    { name: "audius", run: audius.getTrending() },
+    { name: "jamendo", run: jamendo.getTrending() },
+  ]);
+
+export const searchTracks = (q: string) =>
+  merge([
+    { name: "euphon", run: euphon.searchTracks(q) },
+    { name: "audius", run: audius.searchTracks(q) },
+    { name: "jamendo", run: jamendo.searchTracks(q) },
+  ]);

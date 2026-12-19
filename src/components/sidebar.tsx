@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Heart, Home, LogIn, LogOut, Search } from "lucide-react";
+import { Heart, Home, LogIn, LogOut, Search, Upload } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
@@ -12,6 +12,7 @@ const links = [
   { href: "/", label: "Beranda", icon: Home },
   { href: "/search", label: "Cari", icon: Search },
   { href: "/library", label: "Lagu Disukai", icon: Heart },
+  { href: "/upload", label: "Unggah", icon: Upload },
 ];
 
 export function Sidebar() {

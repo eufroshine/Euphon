@@ -3,6 +3,7 @@ import type { Source } from "@/types/track";
 const META: Record<Source, { label: string; dot: string }> = {
   audius: { label: "Audius", dot: "bg-accent" },
   jamendo: { label: "Jamendo", dot: "bg-emerald-400" },
+  euphon: { label: "EUPHON", dot: "bg-amber-400" },
 };
 
 export function SourceBadges({ sources }: { sources: Source[] }) {
