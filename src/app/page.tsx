@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Play, Shuffle } from "lucide-react";
 import { useTrending } from "@/hooks/use-tracks";
 import { useLikes } from "@/hooks/use-likes";
+import { useHome } from "@/hooks/use-home";
 import { usePlayer, selectCurrentTrack } from "@/store/player";
 import { Art } from "@/components/art";
 import { Cover } from "@/components/cover";
+import { TrackShelf } from "@/components/track-shelf";
 import { cn } from "@/lib/utils";
 
 const SLIDES = [
@@ -18,9 +21,11 @@ const SLIDES = [
 ];
 
 export default function HomePage() {
+  const qc = useQueryClient();
   const [slide, setSlide] = useState(0);
   const { data: tracks = [], isLoading, isError, refetch } = useTrending();
-  const { likes } = useLikes();
+  const { user, likes } = useLikes();
+  const { data: home, isLoading: homeLoading, isFetching: homeFetching } = useHome();
   const current = usePlayer(selectCurrentTrack);
   const playQueue = usePlayer((s) => s.playQueue);
   const s = SLIDES[slide];
@@ -31,12 +36,13 @@ export default function HomePage() {
     { title: "EUPHON Originals", subtitle: "Uploaded by EUPHON", art: "mix_focus", list: tracks.filter((t) => t.sources.includes("euphon")) },
     { title: "Audius Picks", subtitle: "Independent artists", art: "mix_chill", list: tracks.filter((t) => t.sources.includes("audius")) },
     { title: "Jamendo Picks", subtitle: "Free licensed music", art: "mix_indie", list: tracks.filter((t) => t.sources.includes("jamendo")) },
+    { title: "Open Archive", subtitle: "Public domain & CC", art: "nightwemet", list: tracks.filter((t) => t.sources.some((x) => x === "openverse" || x === "archive")) },
     { title: "Liked Songs", subtitle: "Your favorites", art: "mix_anime", list: likes },
-    { title: "Open Archive", subtitle: "Public domain & CC", art: "nightwemet", list: tracks.filter((t) => t.sources.some((s) => s === "openverse" || s === "archive")) },
   ].filter((m) => m.list.length > 0);
 
   return (
-    <div className="view-enter space-y-7 pb-4">
+    <div className="view-enter space-y-8 pb-4">
+      {/* Hero */}
       <section className="relative h-[250px] w-full overflow-hidden rounded-2xl border bd sm:h-[268px]">
         <div className="absolute inset-0">
           <Art name={s.art} />
@@ -82,6 +88,71 @@ export default function HomePage() {
         </p>
       )}
 
+      {/* For You: rekomendasi dari riwayat dengar */}
+      {home?.forYou.map((shelf) => (
+        <TrackShelf key={shelf.id} title={shelf.title} subtitle={shelf.subtitle} tracks={shelf.tracks} />
+      ))}
+      {!homeLoading && home && home.forYou.length === 0 && (
+        <p className="rounded-2xl border bd bg-graphite/60 px-5 py-4 text-xs text-warmgray">
+          {user ? (
+            "Play a few songs and recommendations based on your taste will show up here."
+          ) : (
+            <>
+              <Link href="/login" className="text-ivory underline">Sign in</Link> to get recommendations based on what you play.
+            </>
+          )}
+        </p>
+      )}
+
+      {/* Artist Mixes: artis yang sama → satu playlist */}
+      {home && home.artistMixes.length > 0 && (
+        <section>
+          <h2 className="font-display text-[19px] font-bold tracking-tight">Artist Mixes</h2>
+          <p className="mb-3.5 mt-0.5 text-xs text-warmgray/80">Songs grouped by artist</p>
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+            {home.artistMixes.map((m) => (
+              <button
+                key={m.artist}
+                onClick={() => playQueue(m.tracks, 0)}
+                className="mix-card group relative flex aspect-[4/4.35] flex-col justify-end overflow-hidden rounded-2xl border bd bg-graphite text-left"
+              >
+                <div className="absolute inset-0">
+                  <Cover src={m.tracks.find((t) => t.artwork)?.artwork ?? null} seed={m.artist} />
+                </div>
+                <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(23,24,23,0.92) 8%, rgba(23,24,23,0.3) 55%, transparent 100%)" }} />
+                <span className="absolute right-3 top-3 flex h-9 w-9 translate-y-1 items-center justify-center rounded-full bg-ivory text-obsidian opacity-0 shadow-lg transition-all group-hover:translate-y-0 group-hover:opacity-100">
+                  <Play size={16} fill="currentColor" />
+                </span>
+                <div className="relative z-10 p-3.5">
+                  <h3 className="truncate text-[13.5px] font-semibold">{m.artist}</h3>
+                  <p className="mt-0.5 truncate text-[11px] text-warmgray/80">{m.tracks.length} songs</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Discover: acak dan bervariasi */}
+      {home && home.discover.length > 0 && (
+        <TrackShelf
+          title="Discover"
+          subtitle="A random mix from every source"
+          tracks={home.discover}
+          action={
+            <button
+              onClick={() => qc.invalidateQueries({ queryKey: ["home"] })}
+              disabled={homeFetching}
+              className="flex items-center gap-1.5 rounded-full border bd px-3 py-1.5 text-xs text-warmgray transition-colors hover:text-ivory disabled:opacity-50"
+            >
+              <Shuffle size={13} /> {homeFetching ? "Mixing…" : "Shuffle"}
+            </button>
+          }
+        />
+      )}
+      {homeLoading && <p className="text-sm text-warmgray">Finding music for you…</p>}
+
+      {/* Mix berdasarkan sumber */}
       {mixes.length > 0 && (
         <section>
           <h2 className="mb-3.5 font-display text-[19px] font-bold tracking-tight">Made for You</h2>
@@ -109,6 +180,7 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* Trending */}
       {tracks.length > 0 && (
         <section>
           <div className="mb-3.5 flex items-center justify-between">

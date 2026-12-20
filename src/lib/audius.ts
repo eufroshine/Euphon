@@ -23,6 +23,7 @@ function toTrack(t: any): Track {
     duration: t.duration ?? 0,
     source: "audius",
     sources: ["audius"],
+    genre: t.genre || undefined,
   };
 }
 
@@ -38,4 +39,8 @@ export function getStreamUrl(trackId: string) {
   const qs = new URLSearchParams({ app_name: "EUPHON" });
   if (apiKey) qs.set("api_key", apiKey);
   return `${BASE}/tracks/${encodeURIComponent(trackId)}/stream?${qs}`;
+}
+
+export async function getByGenre(genre: string): Promise<Track[]> {
+  return (await audiusGet("/tracks/trending", { genre, limit: "12" })).map(toTrack);
 }

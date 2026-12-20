@@ -23,18 +23,26 @@ function toTrack(t: any): Track {
     duration: Number(t.duration) || 0,
     source: "jamendo",
     sources: ["jamendo"],
+    genre: t.musicinfo?.tags?.genres?.[0] || undefined,
   };
 }
 
+const BASE_PARAMS = { limit: "24", audioformat: "mp32", include: "musicinfo" };
+
 export async function getTrending(): Promise<Track[]> {
-  return (
-    await jamendoGet("/tracks/", { limit: "24", order: "popularity_week", audioformat: "mp32" })
-  ).map(toTrack);
+  return (await jamendoGet("/tracks/", { ...BASE_PARAMS, order: "popularity_week" })).map(toTrack);
 }
 
 export async function searchTracks(query: string): Promise<Track[]> {
+  return (await jamendoGet("/tracks/", { ...BASE_PARAMS, search: query })).map(toTrack);
+}
+
+/** Lagu populer dengan tag genre tertentu (mis. "electronic"). */
+export async function getByGenre(genre: string): Promise<Track[]> {
+  const tag = genre.toLowerCase().replace(/[^a-z]/g, "");
+  if (!tag) return [];
   return (
-    await jamendoGet("/tracks/", { limit: "24", search: query, audioformat: "mp32" })
+    await jamendoGet("/tracks/", { ...BASE_PARAMS, limit: "12", tags: tag, order: "popularity_week" })
   ).map(toTrack);
 }
 

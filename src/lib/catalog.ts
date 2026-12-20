@@ -61,3 +61,11 @@ export const searchTracks = (q: string) =>
     { name: "openverse", run: openverse.searchTracks(q) },
     { name: "archive", run: archive.searchTracks(q) },
   ]);
+
+export const getByGenre = (genre: string) =>
+  merge([
+    { name: "audius", run: audius.getByGenre(genre) },
+    { name: "jamendo", run: jamendo.getByGenre(genre) },
+    { name: "openverse", run: openverse.searchTracks(genre) },
+    { name: "archive", run: archive.searchTracks(genre) },
+  ]);

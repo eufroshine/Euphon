@@ -18,6 +18,7 @@ interface Row {
   audio_url: string; // object key di B2
   cover_url: string | null; // object key di B2
   duration: number;
+  artists: string[] | null;
 }
 
 function toTrack(r: Row): Track {
@@ -31,6 +32,7 @@ function toTrack(r: Row): Track {
     duration: r.duration ?? 0,
     source: "euphon",
     sources: ["euphon"],
+    artists: r.artists?.length ? r.artists : [r.artist],
   };
 }
 
@@ -52,6 +54,16 @@ export async function searchTracks(query: string): Promise<Track[]> {
     .select("*")
     .or(`title.ilike.%${q}%,artist.ilike.%${q}%`)
     .limit(24);
+  if (error) throw error;
+  return (data ?? []).map(toTrack);
+}
+
+export async function getAll(): Promise<Track[]> {
+  const { data, error } = await db()
+    .from("songs")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(300);
   if (error) throw error;
   return (data ?? []).map(toTrack);
 }
