@@ -15,6 +15,11 @@ interface PlayerState {
   duration: number;
   seekRequest: number | null;
   playQueue: (tracks: Track[], index: number) => void;
+  enqueue: (track: Track) => void;
+  playNext: (track: Track) => void;
+  moveInQueue: (from: number, to: number) => void;
+  clearQueue: () => void;
+  removeFromQueue: (i: number) => void;
   toggle: () => void;
   setPlaying: (v: boolean) => void;
   next: () => void;
@@ -23,7 +28,6 @@ interface PlayerState {
   cycleRepeat: () => void;
   setVolume: (v: number) => void;
   toggleMute: () => void;
-  removeFromQueue: (i: number) => void;
   setProgress: (progress: number, duration: number) => void;
   seek: (seconds: number) => void;
   clearSeek: () => void;
@@ -42,6 +46,46 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   seekRequest: null,
 
   playQueue: (tracks, index) => set({ queue: tracks, index, isPlaying: true, progress: 0, duration: 0 }),
+
+  // Menambah ke akhir antrean. Jika antrean kosong, langsung diputar.
+  enqueue: (track) => {
+    const { queue } = get();
+    if (!queue.length) return set({ queue: [track], index: 0, isPlaying: true, progress: 0, duration: 0 });
+    set({ queue: [...queue, track] });
+  },
+
+  // Menyisipkan tepat setelah lagu yang sedang diputar.
+  playNext: (track) => {
+    const { queue, index } = get();
+    if (!queue.length) return set({ queue: [track], index: 0, isPlaying: true, progress: 0, duration: 0 });
+    const at = index + 1;
+    set({ queue: [...queue.slice(0, at), track, ...queue.slice(at)] });
+  },
+
+  moveInQueue: (from, to) => {
+    const { queue, index } = get();
+    if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return;
+    const next = [...queue];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+
+    let i = index;
+    if (from === index) i = to;
+    else if (from < index && to >= index) i = index - 1;
+    else if (from > index && to <= index) i = index + 1;
+    set({ queue: next, index: i });
+  },
+
+  // Mengosongkan antrean, hanya lagu yang sedang diputar yang dipertahankan.
+  clearQueue: () => {
+    const { queue, index } = get();
+    const cur = queue[index];
+    set(cur ? { queue: [cur], index: 0 } : { queue: [], index: -1 });
+  },
+
+  removeFromQueue: (i) =>
+    set((s) => ({ queue: s.queue.filter((_, k) => k !== i), index: i < s.index ? s.index - 1 : s.index })),
+
   toggle: () => {
     if (get().index >= 0) set({ isPlaying: !get().isPlaying });
   },
@@ -73,8 +117,6 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
   setVolume: (volume) => set({ volume, isMuted: volume === 0 }),
   toggleMute: () => set({ isMuted: !get().isMuted }),
-  removeFromQueue: (i) =>
-    set((s) => ({ queue: s.queue.filter((_, k) => k !== i), index: i < s.index ? s.index - 1 : s.index })),
 
   setProgress: (progress, duration) => set({ progress, duration }),
   seek: (seconds) => set({ seekRequest: seconds }),

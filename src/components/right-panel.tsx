@@ -1,18 +1,23 @@
 "use client";
 
-import { X } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
 import { usePlayer, selectCurrentTrack } from "@/store/player";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
+import { AddToPlaylist } from "./add-to-playlist";
 import { Cover } from "./cover";
 import { LikeButton, ScrubBar, Transport } from "./player-controls";
 import { SourceBadges } from "./source-badges";
-import { AddToPlaylist } from "./add-to-playlist";
 
 export function RightPanel() {
   const { rightOpen, setRightOpen, setVinylOpen } = useUI();
-  const { queue, index, isPlaying, playQueue, removeFromQueue } = usePlayer();
+  const { queue, index, isPlaying, playQueue, removeFromQueue, moveInQueue, clearQueue } = usePlayer();
   const track = usePlayer(selectCurrentTrack);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [overIdx, setOverIdx] = useState<number | null>(null);
+
+  const ctrl = "rounded p-1 text-warmgray hover:text-ivory disabled:opacity-30 disabled:hover:text-warmgray";
 
   return (
     <>
@@ -47,9 +52,7 @@ export function RightPanel() {
               {track && (
                 <div className="mt-1.5">
                   <SourceBadges sources={track.sources} />
-                  {track.license && (
-                    <p className="mt-1 font-mono text-[10px] text-warmgray/70">{track.license}</p>
-                  )}
+                  {track.license && <p className="mt-1 font-mono text-[10px] text-warmgray/70">{track.license}</p>}
                 </div>
               )}
             </div>
@@ -70,20 +73,60 @@ export function RightPanel() {
         <div className="mx-5 border-t bd" />
 
         <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 pt-3.5">
-          <h3 className="mb-2.5 px-1 text-[14px] font-semibold tracking-tight">Queue</h3>
+          <div className="mb-2.5 flex items-center justify-between px-1">
+            <h3 className="text-[14px] font-semibold tracking-tight">
+              Queue <span className="font-mono text-[11px] font-normal text-warmgray/70">{queue.length}</span>
+            </h3>
+            {queue.length > 1 && (
+              <button
+                onClick={clearQueue}
+                className="font-mono text-[10.5px] text-warmgray underline transition-colors hover:text-ivory"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
           <div className="thin-scroll flex-1 space-y-1 overflow-y-auto pr-0.5">
-            {queue.length === 0 && <p className="px-1 text-xs text-warmgray/70">Your queue is empty.</p>}
+            {queue.length === 0 && (
+              <p className="px-1 text-xs text-warmgray/70">
+                Your queue is empty. Use the add-to-queue buttons on any song.
+              </p>
+            )}
             {queue.map((t, i) => {
               const active = i === index;
               return (
                 <div
                   key={`${t.id}-${i}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragFrom(i);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(i));
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setOverIdx(i);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragFrom !== null && dragFrom !== i) moveInQueue(dragFrom, i);
+                    setDragFrom(null);
+                    setOverIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragFrom(null);
+                    setOverIdx(null);
+                  }}
                   onClick={() => playQueue(queue, i)}
                   className={cn(
-                    "group flex cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors",
-                    active ? "bg-[var(--active-pill)] bd-strong" : "border-transparent hover:bg-forest/60"
+                    "group relative flex cursor-pointer items-center gap-2 rounded-xl border px-2 py-2 transition-colors",
+                    active ? "bg-[var(--active-pill)] bd-strong" : "border-transparent hover:bg-forest/60",
+                    dragFrom === i && "opacity-40",
+                    overIdx === i && dragFrom !== null && dragFrom !== i && "!border-t-sage"
                   )}
                 >
+                  <GripVertical size={12} className="shrink-0 cursor-grab text-warmgray/40 group-hover:text-warmgray" />
                   <div className="flex w-4 shrink-0 items-center justify-center">
                     {active ? (
                       <div className={cn("flex h-3 items-end gap-[2px]", !isPlaying && "eq-paused")}>
@@ -102,18 +145,28 @@ export function RightPanel() {
                     <p className={cn("truncate text-[12.5px]", active ? "font-semibold" : "font-medium text-ivory/90")}>{t.title}</p>
                     <p className="truncate text-[11px] text-warmgray/75">{t.artist}</p>
                   </div>
-                  {!active && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeFromQueue(i);
-                      }}
-                      className="p-1 text-warmgray opacity-0 transition-opacity hover:text-ivory group-hover:opacity-100"
-                      aria-label={`Remove ${t.title} from queue`}
-                    >
-                      <X size={12} />
+
+                  <div
+                    className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center rounded-lg bg-elev/95 px-0.5 opacity-100 shadow transition-opacity focus-within:opacity-100 xl:opacity-0 xl:group-hover:opacity-100"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button onClick={() => moveInQueue(i, i - 1)} disabled={i === 0} aria-label="Move up" className={ctrl}>
+                      <ChevronUp size={13} />
                     </button>
-                  )}
+                    <button
+                      onClick={() => moveInQueue(i, i + 1)}
+                      disabled={i === queue.length - 1}
+                      aria-label="Move down"
+                      className={ctrl}
+                    >
+                      <ChevronDown size={13} />
+                    </button>
+                    {!active && (
+                      <button onClick={() => removeFromQueue(i)} aria-label={`Remove ${t.title} from queue`} className={ctrl}>
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

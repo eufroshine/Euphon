@@ -5,9 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { joinArtists } from "@/lib/artists";
 import { getDuration, uploadFile } from "@/lib/upload-client";
+import { Input } from "@/components/ui/input";
+import { ArtistInput } from "./artist-input";
 
 const MAX_AUDIO = 60 * 1024 * 1024;
 const MAX_COVER = 5 * 1024 * 1024;
@@ -20,7 +22,7 @@ interface Row {
   id: string;
   file: File;
   title: string;
-  artist: string;
+  artists: string[];
   touched: boolean; // artis diubah manual → tidak ikut kolom "untuk semua"
   status: Status;
   error?: string;
@@ -51,7 +53,7 @@ const fileInput =
 export function BulkUpload({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
-  const [globalArtist, setGlobalArtist] = useState("");
+  const [globalArtists, setGlobalArtists] = useState<string[]>([]);
   const [cover, setCover] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -62,8 +64,7 @@ export function BulkUpload({ userId }: { userId: string }) {
   function addFiles(list: FileList | File[]) {
     const all = Array.from(list);
     const audio = all.filter((f) => f.type.startsWith("audio/"));
-    const room = Math.max(0, MAX_FILES - rows.length);
-    const take = audio.slice(0, room);
+    const take = audio.slice(0, Math.max(0, MAX_FILES - rows.length));
 
     setRows((prev) => [
       ...prev,
@@ -72,7 +73,7 @@ export function BulkUpload({ userId }: { userId: string }) {
           id: crypto.randomUUID(),
           file,
           title: titleFromFilename(file.name),
-          artist: globalArtist,
+          artists: [...globalArtists],
           touched: false,
           status: "pending",
         })
@@ -83,13 +84,15 @@ export function BulkUpload({ userId }: { userId: string }) {
     setMessage(skipped > 0 ? `${skipped} file dilewati (bukan audio atau melebihi batas ${MAX_FILES} file).` : null);
   }
 
-  function changeGlobalArtist(v: string) {
-    setGlobalArtist(v);
-    setRows((prev) => prev.map((r) => (r.touched || r.status === "done" ? r : { ...r, artist: v })));
+  function changeGlobalArtists(v: string[]) {
+    setGlobalArtists(v);
+    setRows((prev) => prev.map((r) => (r.touched || r.status === "done" ? r : { ...r, artists: [...v] })));
   }
 
   function applyToAll() {
-    setRows((prev) => prev.map((r) => (r.status === "done" ? r : { ...r, artist: globalArtist, touched: false })));
+    setRows((prev) =>
+      prev.map((r) => (r.status === "done" ? r : { ...r, artists: [...globalArtists], touched: false }))
+    );
   }
 
   function onPickCover(f: File | null) {
@@ -102,8 +105,9 @@ export function BulkUpload({ userId }: { userId: string }) {
 
   async function processRow(r: Row) {
     const title = r.title.trim();
-    const artist = r.artist.trim();
-    if (!title || !artist) return patchRow(r.id, { status: "error", error: "Judul dan artis wajib diisi." });
+    if (!title || r.artists.length === 0) {
+      return patchRow(r.id, { status: "error", error: "Judul dan minimal satu artis wajib diisi." });
+    }
     if (r.file.size > MAX_AUDIO) return patchRow(r.id, { status: "error", error: "Melebihi 60 MB." });
 
     patchRow(r.id, { status: "uploading", error: undefined });
@@ -116,7 +120,8 @@ export function BulkUpload({ userId }: { userId: string }) {
 
       const { error } = await createClient().from("songs").insert({
         title,
-        artist,
+        artist: joinArtists(r.artists),
+        artists: r.artists,
         audio_url: audioKey,
         cover_url: coverKey,
         duration,
@@ -188,13 +193,15 @@ export function BulkUpload({ userId }: { userId: string }) {
           <div className="mt-5 grid gap-4 rounded-2xl border bd bg-graphite p-4 sm:grid-cols-2">
             <div>
               <span className="text-xs text-warmgray">Artis untuk semua lagu</span>
-              <div className="mt-1 flex gap-2">
-                <Input value={globalArtist} onChange={(e) => changeGlobalArtist(e.target.value)} placeholder="Nama artis" disabled={busy} />
+              <div className="mt-1 flex items-start gap-2">
+                <ArtistInput value={globalArtists} onChange={changeGlobalArtists} disabled={busy} className="flex-1" />
                 <Button variant="outline" onClick={applyToAll} disabled={busy} className="shrink-0 px-4">
                   Terapkan
                 </Button>
               </div>
-              <p className="mt-1 text-[11px] text-warmgray/70">Artis tiap baris tetap bisa diubah sendiri di bawah.</p>
+              <p className="mt-1 text-[11px] text-warmgray/70">
+                Untuk duet, tambahkan beberapa artis. Artis tiap baris tetap bisa diubah sendiri di bawah.
+              </p>
             </div>
             <label className="block text-xs">
               <span className="text-warmgray">Cover untuk semua lagu (opsional, maks. 5 MB)</span>
@@ -216,12 +223,11 @@ export function BulkUpload({ userId }: { userId: string }) {
                       disabled={busy || r.status === "done"}
                       className="h-9"
                     />
-                    <Input
-                      value={r.artist}
-                      onChange={(e) => patchRow(r.id, { artist: e.target.value, touched: true })}
-                      placeholder="Artis"
+                    <ArtistInput
+                      value={r.artists}
+                      onChange={(v) => patchRow(r.id, { artists: v, touched: true })}
                       disabled={busy || r.status === "done"}
-                      className="h-9"
+                      placeholder="Artis"
                     />
                   </div>
                   <p

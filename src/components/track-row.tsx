@@ -8,6 +8,7 @@ import { Cover } from "./cover";
 import { LikeButton } from "./player-controls";
 import { SourceBadges } from "./source-badges";
 import { AddToPlaylist } from "./add-to-playlist";
+import { QueueActions } from "./queue-actions";
 
 export function TrackRow({ tracks, index }: { tracks: Track[]; index: number }) {
   const track = tracks[index];
@@ -38,6 +39,10 @@ export function TrackRow({ tracks, index }: { tracks: Track[]; index: number }) 
           <SourceBadges sources={track.sources} />
         </div>
       </div>
+      <QueueActions
+        track={track}
+        className="sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+      />
       <LikeButton track={track} />
       <AddToPlaylist track={track} />
       <span className="w-10 text-right font-mono text-xs text-warmgray">{formatTime(track.duration)}</span>

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { deleteB2Object } from "@/lib/b2";
+import { cleanArtists, joinArtists, MAX_ARTISTS } from "@/lib/artists";
 
 export const runtime = "nodejs";
 
@@ -40,12 +41,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const patch: Record<string, unknown> = {};
 
-  for (const field of ["title", "artist"] as const) {
-    if (field in body) {
-      const v = String(body[field] ?? "").trim();
-      if (!v || v.length > 200) return bad(`${field === "title" ? "Judul" : "Artis"} tidak valid.`);
-      patch[field] = v;
-    }
+  if ("title" in body) {
+    const v = String(body.title ?? "").trim();
+    if (!v || v.length > 200) return bad("Judul tidak valid.");
+    patch.title = v;
+  }
+  if ("artists" in body) {
+    const list = cleanArtists(body.artists);
+    if (!list) return bad(`Artis tidak valid (1–${MAX_ARTISTS} nama, maks. 100 karakter per nama).`);
+    patch.artists = list;
+    patch.artist = joinArtists(list);
   }
   if ("audioKey" in body) {
     if (typeof body.audioKey !== "string" || !KEY.audio.test(body.audioKey)) return bad("Key audio tidak valid.");

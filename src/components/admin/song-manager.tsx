@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Cover } from "@/components/cover";
 import { formatTime } from "@/lib/utils";
 import { getDuration, uploadFile } from "@/lib/upload-client";
+import { ArtistInput } from "./artist-input";
 
 interface Song {
   id: string;
@@ -16,6 +17,7 @@ interface Song {
   cover_url: string | null;
   duration: number;
   created_at: string;
+  artists: string[] | null;
 }
 
 const fileInput =
@@ -23,7 +25,7 @@ const fileInput =
 
 function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void; onSaved: (warning?: string) => void }) {
   const [title, setTitle] = useState(song.title);
-  const [artist, setArtist] = useState(song.artist);
+  const [artists, setArtists] = useState<string[]>(song.artists?.length ? song.artists : [song.artist]);
   const [audio, setAudio] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [removeCover, setRemoveCover] = useState(false);
@@ -34,7 +36,7 @@ function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void;
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, unknown> = { title: title.trim(), artist: artist.trim() };
+      const body: Record<string, unknown> = { title: title.trim(), artists };
 
       if (audio) {
         const [key, duration] = await Promise.all([uploadFile(audio, "audio"), getDuration(audio)]);
@@ -62,7 +64,10 @@ function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void;
   return (
     <div className="space-y-3 bg-obsidian/40 px-4 py-4">
       <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul lagu" />
-      <Input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Nama artis" />
+      <div>
+        <ArtistInput value={artists} onChange={setArtists} disabled={busy} />
+        <p className="mt-1 text-[11px] text-warmgray/70">Untuk duet, tambahkan beberapa artis (tekan Enter setelah tiap nama).</p>
+      </div>
 
       <label className="block text-sm">
         <span className="text-warmgray">Ganti audio (opsional)</span>
@@ -92,7 +97,7 @@ function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void;
       {error && <p className="text-sm text-warmgray">{error}</p>}
 
       <div className="flex gap-2">
-        <Button onClick={save} disabled={busy || !title.trim() || !artist.trim()}>
+        <Button onClick={save} disabled={busy || !title.trim() || artists.length === 0}>
           {busy ? "Menyimpan…" : "Simpan"}
         </Button>
         <Button variant="ghost" onClick={onClose} disabled={busy}>
@@ -115,7 +120,7 @@ export function SongManager() {
     queryFn: async (): Promise<Song[]> => {
       const { data, error } = await createClient()
         .from("songs")
-        .select("id,title,artist,cover_url,duration,created_at")
+        .select("id,title,artist,artists,cover_url,duration,created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
