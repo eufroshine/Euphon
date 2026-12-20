@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Check, ListPlus, Plus } from "lucide-react";
-import { usePlaylists } from "@/store/library";
+import { usePlaylists, type Playlist } from "@/hooks/use-playlists";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import type { Track } from "@/types/track";
@@ -11,11 +12,13 @@ import type { Track } from "@/types/track";
 type Pos = { left: number; top?: number; bottom?: number };
 
 export function AddToPlaylist({ track, className }: { track: Track | null; className?: string }) {
-  const { playlists, create, toggleTrack } = usePlaylists();
+  const router = useRouter();
+  const { user, playlists, create, toggleTrack } = usePlaylists();
   const toast = useUI((s) => s.toast);
   const btn = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<Pos | null>(null);
   const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!pos) return;
@@ -41,6 +44,11 @@ export function AddToPlaylist({ track, className }: { track: Track | null; class
   const tr: Track = track;
 
   function toggleMenu() {
+    if (!user) {
+      toast("Sign in to use playlists");
+      router.push("/login");
+      return;
+    }
     if (pos) return setPos(null);
     const r = btn.current!.getBoundingClientRect();
     const left = Math.max(8, Math.min(r.right - 224, window.innerWidth - 232));
@@ -49,12 +57,32 @@ export function AddToPlaylist({ track, className }: { track: Track | null; class
     setName("");
   }
 
-  function createNew() {
+  async function onToggle(pl: Playlist) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const added = await toggleTrack(pl.id, tr);
+      toast(added ? `Added to "${pl.name}"` : `Removed from "${pl.name}"`);
+    } catch {
+      toast("Couldn't update the playlist");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createNew() {
     const n = name.trim();
-    if (!n) return;
-    create(n, [tr]);
-    toast(`Added to "${n}"`);
-    setName("");
+    if (!n || busy) return;
+    setBusy(true);
+    try {
+      await create(n, [tr]);
+      toast(`Added to "${n}"`);
+      setName("");
+    } catch {
+      toast("Couldn't create the playlist");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -87,10 +115,7 @@ export function AddToPlaylist({ track, className }: { track: Track | null; class
                   <button
                     key={pl.id}
                     role="menuitem"
-                    onClick={() => {
-                      const added = toggleTrack(pl.id, tr);
-                      toast(added ? `Added to "${pl.name}"` : `Removed from "${pl.name}"`);
-                    }}
+                    onClick={() => onToggle(pl)}
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-warmgray transition-colors hover:bg-forest hover:text-ivory"
                   >
                     <span className="truncate">{pl.name}</span>
@@ -109,7 +134,7 @@ export function AddToPlaylist({ track, className }: { track: Track | null; class
               />
               <button
                 onClick={createNew}
-                disabled={!name.trim()}
+                disabled={!name.trim() || busy}
                 aria-label="Create playlist"
                 className="rounded-lg bg-ivory p-1.5 text-obsidian disabled:opacity-40"
               >

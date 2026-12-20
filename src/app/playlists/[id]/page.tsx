@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { usePlaylists } from "@/store/library";
+import { usePlaylists } from "@/hooks/use-playlists";
 import { usePlayer } from "@/store/player";
 import { useUI } from "@/store/ui";
 import { TrackRow } from "@/components/track-row";
@@ -11,27 +10,32 @@ import { TrackRow } from "@/components/track-row";
 export default function PlaylistDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const pl = usePlaylists((s) => s.playlists.find((p) => p.id === id));
-  const remove = usePlaylists((s) => s.remove);
+  const { user, playlists, isLoading, remove } = usePlaylists();
   const playQueue = usePlayer((s) => s.playQueue);
   const toast = useUI((s) => s.toast);
-  const [ready, setReady] = useState(false);
+  const pl = playlists.find((p) => p.id === id);
 
-  useEffect(() => {
-    const unsub = usePlaylists.persist.onFinishHydration(() => setReady(true));
-    if (usePlaylists.persist.hasHydrated()) setReady(true);
-    return unsub;
-  }, []);
+  if (isLoading) return <p className="text-sm text-warmgray">Loading…</p>;
 
-  if (!ready) return <p className="text-sm text-warmgray">Loading…</p>;
-
-  if (!pl) {
+  if (!user || !pl) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-warmgray">Playlist not found.</p>
-        <Link href="/playlists" className="text-sm text-ivory underline">Back to playlists</Link>
+        <p className="text-sm text-warmgray">{user ? "Playlist not found." : "Sign in to see your playlists."}</p>
+        <Link href={user ? "/playlists" : "/login"} className="text-sm text-ivory underline">
+          {user ? "Back to playlists" : "Sign in"}
+        </Link>
       </div>
     );
+  }
+
+  async function onDelete() {
+    try {
+      await remove(pl!.id);
+      toast(`Playlist "${pl!.name}" deleted`);
+      router.push("/playlists");
+    } catch {
+      toast("Couldn't delete the playlist");
+    }
   }
 
   return (
@@ -48,14 +52,7 @@ export default function PlaylistDetailPage() {
               Play
             </button>
           )}
-          <button
-            onClick={() => {
-              remove(pl.id);
-              toast(`Playlist "${pl.name}" deleted`);
-              router.push("/playlists");
-            }}
-            className="rounded-full border bd px-4 py-2 text-xs text-warmgray hover:text-ivory"
-          >
+          <button onClick={onDelete} className="rounded-full border bd px-4 py-2 text-xs text-warmgray hover:text-ivory">
             Delete
           </button>
         </div>

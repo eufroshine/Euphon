@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useUI } from "@/store/ui";
 import { usePlayer } from "@/store/player";
-import { useHistory, usePlaylists } from "@/store/library";
+import { useHistory } from "@/store/library";
 import { Sidebar } from "./sidebar";
 import { TopHeader } from "./top-header";
 import { RightPanel } from "./right-panel";
@@ -18,7 +18,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     useUI.persist.rehydrate();
-    usePlaylists.persist.rehydrate();
     useHistory.persist.rehydrate();
   }, []);
 
