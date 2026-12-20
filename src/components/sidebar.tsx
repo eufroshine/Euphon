@@ -8,6 +8,7 @@ import { usePlayer } from "@/store/player";
 import { useHistory } from "@/store/library";
 import { cn } from "@/lib/utils";
 import { Cover } from "./cover";
+import Image from "next/image";
 
 const NAV = [
   { href: "/", label: "Home", icon: Home },
@@ -40,8 +41,11 @@ export function Sidebar() {
       >
         <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-3 pt-6">
           <div className="mb-7 flex items-center justify-between px-2">
-            <Link href="/" className="font-display text-[22px] font-bold uppercase leading-none tracking-[0.14em] hover:opacity-85">
-              EUPHON<span className="text-sage">.</span>
+            <Link href="/" className="flex items-center gap-2.5 hover:opacity-85" aria-label="EUPHON home">
+              <Image src="/logo-mark.png" alt="" width={512} height={322} className="h-6 w-auto" priority />
+              <span className="font-display text-[19px] font-bold uppercase leading-none tracking-[0.14em]">
+                EUPHON<span className="text-sage">.</span>
+              </span>
             </Link>
             <button className="p-1 text-warmgray hover:text-ivory lg:hidden" onClick={() => setLeftOpen(false)} aria-label="Close menu">
               <X size={18} />
