@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { signedGetUrl } from "@/lib/b2";
 import type { Track } from "@/types/track";
+import type { Album } from "@/types/album";
 
 function db() {
   return createClient(
@@ -19,6 +20,7 @@ interface Row {
   cover_url: string | null; // object key di B2
   duration: number;
   artists: string[] | null;
+  album: string | null;
 }
 
 function toTrack(r: Row): Track {
@@ -33,6 +35,7 @@ function toTrack(r: Row): Track {
     source: "euphon",
     sources: ["euphon"],
     artists: r.artists?.length ? r.artists : [r.artist],
+    album: r.album ?? undefined,
   };
 }
 
@@ -52,10 +55,39 @@ export async function searchTracks(query: string): Promise<Track[]> {
   const { data, error } = await db()
     .from("songs")
     .select("*")
-    .or(`title.ilike.%${q}%,artist.ilike.%${q}%`)
+    .or(`title.ilike.%${q}%,artist.ilike.%${q}%,album.ilike.%${q}%`)
     .limit(24);
   if (error) throw error;
   return (data ?? []).map(toTrack);
+}
+
+export async function searchAlbums(query: string): Promise<Album[]> {
+  const q = query.replace(/[,()%*\\]/g, " ").trim();
+  if (!q) return [];
+
+  const { data, error } = await db()
+    .from("songs")
+    .select("*")
+    .ilike("album", `%${q}%`)
+    .order("created_at", { ascending: true })
+    .limit(120);
+  if (error) throw error;
+
+  const groups = new Map<string, Album>();
+  for (const r of (data ?? []) as Row[]) {
+    if (!r.album?.trim()) continue;
+    const key = r.album.trim().toLowerCase();
+    const t = toTrack(r);
+    const g = groups.get(key);
+    if (g) {
+      g.tracks.push(t);
+      if (!g.artwork && t.artwork) g.artwork = t.artwork;
+      if (g.artist !== t.artist) g.artist = "Various Artists";
+    } else {
+      groups.set(key, { id: key, source: "euphon", title: r.album.trim(), artist: t.artist, artwork: t.artwork, tracks: [t] });
+    }
+  }
+  return [...groups.values()];
 }
 
 export async function getAll(): Promise<Track[]> {

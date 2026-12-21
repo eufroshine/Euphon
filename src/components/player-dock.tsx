@@ -4,23 +4,30 @@ import { ListMusic, Maximize2, Volume2, VolumeX } from "lucide-react";
 import { usePlayer, selectCurrentTrack } from "@/store/player";
 import { useUI } from "@/store/ui";
 import { formatTime } from "@/lib/utils";
+import { AddToPlaylist } from "./add-to-playlist";
 import { Cover } from "./cover";
 import { LikeButton, ScrubBar, Transport } from "./player-controls";
 import { SourceBadges } from "./source-badges";
-import { AddToPlaylist } from "./add-to-playlist";
 
 export function PlayerDock() {
   const track = usePlayer(selectCurrentTrack);
   const { progress, duration, volume, isMuted, toggleMute, setVolume } = usePlayer();
   const { setVinylOpen, setRightOpen } = useUI();
   const vol = isMuted ? 0 : volume;
+  const pct = duration ? Math.min(100, (progress / duration) * 100) : 0;
 
   return (
     <footer
-      className="relative z-[60] flex h-[74px] shrink-0 items-center justify-between gap-4 border-t bd px-4 sm:px-6"
+      className="relative z-[60] flex h-[calc(74px+env(safe-area-inset-bottom))] shrink-0 items-center justify-between gap-3 border-t bd px-3 pb-[env(safe-area-inset-bottom)] sm:gap-4 sm:px-6"
       style={{ background: "var(--dock-bg)" }}
     >
-      <div className="flex w-[200px] min-w-0 shrink-0 items-center gap-3 sm:w-[230px]">
+      {/* Garis progres tipis untuk layar kecil */}
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-warmgray/15 md:hidden">
+        <div className="h-full bg-ivory" style={{ width: `${pct}%` }} />
+      </div>
+
+      {/* Kiri: cover + judul */}
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:w-[230px] sm:flex-none">
         <button
           onClick={() => track && setVinylOpen(true)}
           className="h-[46px] w-[46px] shrink-0 overflow-hidden rounded-lg border bd bg-graphite transition-opacity hover:opacity-90"
@@ -41,7 +48,8 @@ export function PlayerDock() {
         <AddToPlaylist track={track} className="hidden sm:inline-flex" />
       </div>
 
-      <div className="flex min-w-0 max-w-[720px] flex-1 items-center justify-center gap-3 sm:gap-5">
+      {/* Tengah: kontrol */}
+      <div className="flex shrink-0 items-center gap-2 sm:min-w-0 sm:max-w-[720px] sm:flex-1 sm:justify-center sm:gap-5">
         <div className="hidden max-w-[200px] flex-1 md:block">
           <ScrubBar showTimes={false} />
         </div>
@@ -51,7 +59,8 @@ export function PlayerDock() {
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+      {/* Kanan: volume, antrean, layar penuh */}
+      <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-2.5">
         <div className="hidden items-center gap-1.5 sm:flex">
           <button onClick={toggleMute} className="p-1.5 text-warmgray transition-colors hover:text-ivory" aria-label="Mute">
             {vol === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
@@ -68,12 +77,12 @@ export function PlayerDock() {
             aria-label="Volume"
           />
         </div>
-        <button onClick={() => setRightOpen(true)} className="p-1.5 text-warmgray transition-colors hover:text-ivory xl:hidden" aria-label="Open queue">
-          <ListMusic size={16} />
+        <button onClick={() => setRightOpen(true)} className="p-2 text-warmgray transition-colors hover:text-ivory xl:hidden" aria-label="Open queue">
+          <ListMusic size={18} />
         </button>
         <button
           onClick={() => track && setVinylOpen(true)}
-          className="p-1.5 text-warmgray transition-colors hover:text-ivory"
+          className="hidden p-1.5 text-warmgray transition-colors hover:text-ivory sm:inline-flex"
           aria-label="Fullscreen player"
         >
           <Maximize2 size={16} />

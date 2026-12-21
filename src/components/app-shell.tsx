@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="grain-layer flex h-screen w-screen flex-col overflow-hidden bg-obsidian text-ivory">
+    <div className="grain-layer flex h-screen h-dvh w-full flex-col overflow-hidden bg-obsidian text-ivory">
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

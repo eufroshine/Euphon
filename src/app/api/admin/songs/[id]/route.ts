@@ -52,6 +52,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     patch.artists = list;
     patch.artist = joinArtists(list);
   }
+  if ("album" in body) {
+    const v = String(body.album ?? "").trim();
+    if (v.length > 200) return bad("Nama album terlalu panjang.");
+    patch.album = v || null;
+  }
   if ("audioKey" in body) {
     if (typeof body.audioKey !== "string" || !KEY.audio.test(body.audioKey)) return bad("Key audio tidak valid.");
     patch.audio_url = body.audioKey;

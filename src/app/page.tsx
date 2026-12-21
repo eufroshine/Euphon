@@ -8,8 +8,10 @@ import { useTrending } from "@/hooks/use-tracks";
 import { useLikes } from "@/hooks/use-likes";
 import { useHome } from "@/hooks/use-home";
 import { usePlayer, selectCurrentTrack } from "@/store/player";
+import type { Mix } from "@/store/mix";
 import { Art } from "@/components/art";
 import { Cover } from "@/components/cover";
+import { MixCard } from "@/components/mix-card";
 import { TrackShelf } from "@/components/track-shelf";
 import { cn } from "@/lib/utils";
 
@@ -31,14 +33,16 @@ export default function HomePage() {
   const s = SLIDES[slide];
   const go = (i: number) => setSlide((i + SLIDES.length) % SLIDES.length);
 
-  const mixes = [
-    { title: "All Tracks", subtitle: "Everything trending", art: "mix_daily", list: tracks },
-    { title: "EUPHON Originals", subtitle: "Uploaded by EUPHON", art: "mix_focus", list: tracks.filter((t) => t.sources.includes("euphon")) },
-    { title: "Audius Picks", subtitle: "Independent artists", art: "mix_chill", list: tracks.filter((t) => t.sources.includes("audius")) },
-    { title: "Jamendo Picks", subtitle: "Free licensed music", art: "mix_indie", list: tracks.filter((t) => t.sources.includes("jamendo")) },
-    { title: "Open Archive", subtitle: "Public domain & CC", art: "nightwemet", list: tracks.filter((t) => t.sources.some((x) => x === "openverse" || x === "archive")) },
-    { title: "Liked Songs", subtitle: "Your favorites", art: "mix_anime", list: likes },
-  ].filter((m) => m.list.length > 0);
+  const mixes: Mix[] = [
+    { title: "All Tracks", subtitle: "Everything trending", art: "mix_daily", tracks },
+    { title: "EUPHON Originals", subtitle: "Uploaded by EUPHON", art: "mix_focus", tracks: tracks.filter((t) => t.sources.includes("euphon")) },
+    { title: "Audius Picks", subtitle: "Independent artists", art: "mix_chill", tracks: tracks.filter((t) => t.sources.includes("audius")) },
+    { title: "Jamendo Picks", subtitle: "Free licensed music", art: "mix_indie", tracks: tracks.filter((t) => t.sources.includes("jamendo")) },
+    { title: "Open Archive", subtitle: "Public domain & CC", art: "nightwemet", tracks: tracks.filter((t) => t.sources.some((x) => x === "openverse" || x === "archive")) },
+    { title: "Liked Songs", subtitle: "Your favorites", art: "mix_anime", tracks: likes },
+  ].filter((m) => m.tracks.length > 0);
+
+  const artistMixes = home?.artistMixes ?? [];
 
   return (
     <div className="view-enter space-y-8 pb-4">
@@ -105,29 +109,20 @@ export default function HomePage() {
       )}
 
       {/* Artist Mixes: artis yang sama → satu playlist */}
-      {home && home.artistMixes.length > 0 && (
+      {artistMixes.length > 0 && (
         <section>
           <h2 className="font-display text-[19px] font-bold tracking-tight">Artist Mixes</h2>
           <p className="mb-3.5 mt-0.5 text-xs text-warmgray/80">Songs grouped by artist</p>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-            {home.artistMixes.map((m) => (
-              <button
+            {artistMixes.map((m) => (
+              <MixCard
                 key={m.artist}
-                onClick={() => playQueue(m.tracks, 0)}
-                className="mix-card group relative flex aspect-[4/4.35] flex-col justify-end overflow-hidden rounded-2xl border bd bg-graphite text-left"
-              >
-                <div className="absolute inset-0">
-                  <Cover src={m.tracks.find((t) => t.artwork)?.artwork ?? null} seed={m.artist} />
-                </div>
-                <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(23,24,23,0.92) 8%, rgba(23,24,23,0.3) 55%, transparent 100%)" }} />
-                <span className="absolute right-3 top-3 flex h-9 w-9 translate-y-1 items-center justify-center rounded-full bg-ivory text-obsidian opacity-0 shadow-lg transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                  <Play size={16} fill="currentColor" />
-                </span>
-                <div className="relative z-10 p-3.5">
-                  <h3 className="truncate text-[13.5px] font-semibold">{m.artist}</h3>
-                  <p className="mt-0.5 truncate text-[11px] text-warmgray/80">{m.tracks.length} songs</p>
-                </div>
-              </button>
+                mix={{
+                  title: m.artist,
+                  subtitle: `${m.tracks.length} ${m.tracks.length === 1 ? "song" : "songs"}`,
+                  tracks: m.tracks,
+                }}
+              />
             ))}
           </div>
         </section>
@@ -158,23 +153,7 @@ export default function HomePage() {
           <h2 className="mb-3.5 font-display text-[19px] font-bold tracking-tight">Made for You</h2>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
             {mixes.map((m) => (
-              <button
-                key={m.title}
-                onClick={() => playQueue(m.list, 0)}
-                className="mix-card group relative flex aspect-[4/4.35] flex-col justify-end overflow-hidden rounded-2xl border bd bg-graphite text-left"
-              >
-                <div className="absolute inset-0">
-                  <Art name={m.art} />
-                </div>
-                <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(23,24,23,0.92) 8%, rgba(23,24,23,0.35) 52%, transparent 100%)" }} />
-                <span className="absolute right-3 top-3 flex h-9 w-9 translate-y-1 items-center justify-center rounded-full bg-ivory text-obsidian opacity-0 shadow-lg transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                  <Play size={16} fill="currentColor" />
-                </span>
-                <div className="relative z-10 p-3.5">
-                  <h3 className="truncate text-[13.5px] font-semibold">{m.title}</h3>
-                  <p className="mt-0.5 truncate text-[11px] text-warmgray/80">{m.subtitle}</p>
-                </div>
-              </button>
+              <MixCard key={m.title} mix={m} />
             ))}
           </div>
         </section>

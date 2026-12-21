@@ -88,8 +88,12 @@ export async function GET() {
     }
   }
 
-  // ---- Artist Mixes (artis yang sama → satu playlist) ----
-  const artistMixes = groupByArtist(pool, 2, 6);
+  // Artis dari lagu EUPHON (yang kamu unggah) ditaruh paling depan
+  const ownIds = new Set(own.map((t) => t.id));
+  const hasOwn = (g: { tracks: Track[] }) => (g.tracks.some((t) => ownIds.has(t.id)) ? 1 : 0);
+  const artistMixes = groupByArtist(pool, 2, 40)
+    .sort((a, b) => hasOwn(b) - hasOwn(a) || b.tracks.length - a.tracks.length)
+    .slice(0, 8);
 
   // ---- Discover (acak, bervariasi) ----
   const shown = new Set(forYou.flatMap((s) => s.tracks.map((t) => t.id)));

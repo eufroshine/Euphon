@@ -57,6 +57,7 @@ export function BulkUpload({ userId }: { userId: string }) {
   const [cover, setCover] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [album, setAlbum] = useState("");
 
   const patchRow = (id: string, p: Partial<Row>) =>
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...p } : r)));
@@ -126,6 +127,7 @@ export function BulkUpload({ userId }: { userId: string }) {
         cover_url: coverKey,
         duration,
         uploaded_by: userId,
+        album: album.trim() || null,
       });
       if (error) throw new Error(error.message);
 
@@ -206,6 +208,10 @@ export function BulkUpload({ userId }: { userId: string }) {
             <label className="block text-xs">
               <span className="text-warmgray">Cover untuk semua lagu (opsional, maks. 5 MB)</span>
               <input type="file" accept="image/*" disabled={busy} onChange={(e) => onPickCover(e.target.files?.[0] ?? null)} className={fileInput} />
+            </label>
+            <label className="block text-xs sm:col-span-2">
+              <span className="text-warmgray">Album untuk semua lagu (opsional)</span>
+              <Input value={album} onChange={(e) => setAlbum(e.target.value)} disabled={busy} placeholder="Nama album" className="mt-1 h-9" />
             </label>
           </div>
 

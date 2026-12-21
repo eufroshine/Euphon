@@ -18,6 +18,7 @@ interface Song {
   duration: number;
   created_at: string;
   artists: string[] | null;
+  album: string | null;
 }
 
 const fileInput =
@@ -31,12 +32,13 @@ function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void;
   const [removeCover, setRemoveCover] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [album, setAlbum] = useState(song.album ?? "");
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, unknown> = { title: title.trim(), artists };
+      const body: Record<string, unknown> = { title: title.trim(), artists, album: album.trim() };
 
       if (audio) {
         const [key, duration] = await Promise.all([uploadFile(audio, "audio"), getDuration(audio)]);
@@ -66,6 +68,7 @@ function EditForm({ song, onClose, onSaved }: { song: Song; onClose: () => void;
       <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Judul lagu" />
       <div>
         <ArtistInput value={artists} onChange={setArtists} disabled={busy} />
+        <Input value={album} onChange={(e) => setAlbum(e.target.value)} placeholder="Album (opsional)" />
         <p className="mt-1 text-[11px] text-warmgray/70">Untuk duet, tambahkan beberapa artis (tekan Enter setelah tiap nama).</p>
       </div>
 
@@ -120,7 +123,7 @@ export function SongManager() {
     queryFn: async (): Promise<Song[]> => {
       const { data, error } = await createClient()
         .from("songs")
-        .select("id,title,artist,artists,cover_url,duration,created_at")
+        .select("id,title,artist,artists,album,cover_url,duration,created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];

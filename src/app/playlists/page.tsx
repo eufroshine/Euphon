@@ -1,26 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { Play } from "lucide-react";
 import { usePlaylists } from "@/hooks/use-playlists";
 import { usePlayer } from "@/store/player";
 import { useUI } from "@/store/ui";
-import { Art } from "@/components/art";
 import { Cover } from "@/components/cover";
 
-const ART = ["mix_daily", "mix_chill", "mix_focus", "mix_anime", "mix_indie"];
-
 export default function PlaylistsPage() {
-  const { user, playlists, isLoading, remove } = usePlaylists();
+  const { user, playlists, isLoading } = usePlaylists();
   const playQueue = usePlayer((s) => s.playQueue);
   const { setPlaylistModal, toast } = useUI();
-
-  async function onDelete(id: string) {
-    try {
-      await remove(id);
-    } catch {
-      toast("Couldn't delete the playlist");
-    }
-  }
 
   return (
     <div className="view-enter space-y-6 pb-4">
@@ -46,26 +36,30 @@ export default function PlaylistsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {playlists.map((pl, i) => (
-            <div key={pl.id} className="mix-card rounded-2xl border bd bg-graphite p-3.5">
-              <button
-                onClick={() => {
-                  if (!pl.tracks.length) return toast("This playlist is empty");
-                  playQueue(pl.tracks, 0);
-                  toast(`Playing "${pl.name}"`);
-                }}
-                aria-label={`Play ${pl.name}`}
-                className="mb-3 block aspect-square w-full overflow-hidden rounded-xl border bd"
+          {playlists.map((pl) => (
+            <div key={pl.id} className="mix-card group relative rounded-2xl border bd bg-graphite p-3.5">
+              <div className="relative mb-3 aspect-square overflow-hidden rounded-xl border bd">
+                <Cover src={pl.tracks.find((t) => t.artwork)?.artwork ?? null} seed={pl.id} />
+                {pl.tracks.length > 0 && (
+                  <button
+                    onClick={() => {
+                      playQueue(pl.tracks, 0);
+                      toast(`Playing "${pl.name}"`);
+                    }}
+                    aria-label={`Play ${pl.name}`}
+                    className="absolute bottom-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-ivory text-obsidian opacity-0 shadow-lg transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                  >
+                    <Play size={16} fill="currentColor" />
+                  </button>
+                )}
+              </div>
+              <Link
+                href={`/playlists/${pl.id}`}
+                className="block truncate text-sm font-semibold after:absolute after:inset-0 after:content-['']"
               >
-                {pl.tracks[0]?.artwork ? <Cover src={pl.tracks[0].artwork} seed={pl.id} /> : <Art name={ART[i % ART.length]} />}
-              </button>
-              <Link href={`/playlists/${pl.id}`} className="block truncate text-sm font-semibold hover:underline">
                 {pl.name}
               </Link>
               <p className="mt-0.5 text-[11px] text-warmgray/80">{pl.tracks.length} tracks</p>
-              <button onClick={() => onDelete(pl.id)} className="mt-2 font-mono text-[10px] text-warmgray underline hover:text-ivory">
-                Delete
-              </button>
             </div>
           ))}
         </div>

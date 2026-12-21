@@ -26,7 +26,7 @@ export function RightPanel() {
       )}
       <aside
         className={cn(
-          "fixed bottom-[74px] right-0 top-[68px] z-50 flex w-[308px] shrink-0 flex-col overflow-hidden rounded-2xl border bd bg-graphite transition-transform duration-200 xl:static xl:h-full",
+          "fixed bottom-[calc(74px+env(safe-area-inset-bottom))] right-0 top-[68px] z-50 flex w-[308px] shrink-0 flex-col overflow-hidden rounded-2xl border bd bg-graphite transition-transform duration-200 xl:static xl:h-full",
           rightOpen ? "translate-x-0" : "translate-x-full xl:translate-x-0"
         )}
       >

@@ -35,7 +35,7 @@ export function Sidebar() {
       )}
       <aside
         className={cn(
-          "fixed bottom-[74px] left-0 top-0 z-50 flex w-[236px] shrink-0 flex-col justify-between border-r bd bg-[#141514] transition-transform duration-200 lg:static lg:bottom-0 lg:translate-x-0",
+          "fixed bottom-[calc(74px+env(safe-area-inset-bottom))] left-0 top-0 z-50 flex w-[236px] shrink-0 flex-col justify-between border-r bd bg-[#141514] transition-transform duration-200 lg:static lg:bottom-0 lg:translate-x-0",
           leftOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

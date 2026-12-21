@@ -1,5 +1,6 @@
 // Server-side only
 import type { Track } from "@/types/track";
+import type { Album } from "@/types/album";
 
 const BASE = "https://api.jamendo.com/v3.0";
 const clientId = process.env.JAMENDO_CLIENT_ID ?? "";
@@ -49,4 +50,32 @@ export async function getByGenre(genre: string): Promise<Track[]> {
 export async function getStreamUrl(id: string): Promise<string | null> {
   const results = await jamendoGet("/tracks/", { id, audioformat: "mp32" });
   return results[0]?.audio || null;
+}
+
+export async function searchAlbums(query: string): Promise<Album[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows: any[] = await jamendoGet("/albums/tracks/", { namesearch: query, limit: "8" });
+
+  return rows
+    .filter((a) => a.tracks?.length)
+    .map(
+      (a): Album => ({
+        id: String(a.id),
+        source: "jamendo",
+        title: a.name ?? "Untitled album",
+        artist: a.artist_name ?? "Unknown artist",
+        artwork: a.image ?? null,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tracks: a.tracks.map((t: any): Track => ({
+          id: String(t.id),
+          title: t.name ?? "Untitled",
+          artist: a.artist_name ?? "Unknown artist",
+          artwork: a.image ?? null,
+          duration: Number(t.duration) || 0,
+          source: "jamendo",
+          sources: ["jamendo"],
+          album: a.name,
+        })),
+      })
+    );
 }

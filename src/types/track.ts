@@ -11,4 +11,5 @@ export interface Track {
   license?: string;   // mis. "CC BY 4.0" (opsional)
   genre?: string;      // untuk rekomendasi (Audius / Jamendo)
   artists?: string[];  // daftar artis (duet) bila tersedia
+  album?: string;
 }
